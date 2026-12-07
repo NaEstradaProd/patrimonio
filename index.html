@@ -58,7 +58,7 @@ nav .sep{height:1px;background:rgba(255,255,255,.08);margin:8px 6px}
   <nav id="nav">
     <a href="#painel">Painel</a><a href="#equipamentos">Equipamentos</a><a href="#acervo">Acervo de produção</a><a href="#consumiveis">Consumíveis</a><a href="#patrimonio">Patrimônio</a><a href="#kits">Kits</a>
     <div class="sep"></div><a href="#retiradas">Retiradas</a><a href="#aprovacoes">Aprovações <em id="pc" hidden></em></a>
-    <div class="sep"></div><a href="#relatorios">Relatórios</a><a href="#historico">Histórico</a><a href="#equipe" id="navEq" hidden>Equipe</a><a href="#sair">Sair</a>
+    <div class="sep"></div><a href="#relatorios">Relatórios</a><a href="#historico">Histórico</a><a href="#valores" id="navVal" hidden>Valores 🔒</a><a href="#equipe" id="navEq" hidden>Equipe</a><a href="#sair">Sair</a>
   </nav>
   <div class="user"><div class="av" id="av">?</div><div><b id="un">Carregando…</b><span id="ur"></span></div><button data-scan>QR</button></div>
 </aside>
@@ -92,7 +92,7 @@ main{padding:26px clamp(14px,3vw,34px) 100px;max-width:1280px;width:100%}
 </style>
 <main>
   <section id="v-painel"></section><section id="v-lista" hidden></section><section id="v-kits" hidden></section><section id="v-retiradas" hidden></section>
-  <section id="v-aprovacoes" hidden></section><section id="v-relatorios" hidden></section><section id="v-historico" hidden></section><section id="v-equipe" hidden></section>
+  <section id="v-aprovacoes" hidden></section><section id="v-relatorios" hidden></section><section id="v-historico" hidden></section><section id="v-equipe" hidden></section><section id="v-valores" hidden></section>
 </main>
 </div>
 <div class="note" id="note"></div>
@@ -196,7 +196,7 @@ const tot=a=>(Number(a.value)||0)*qn(a);
 const low=a=>tp(a)==="cons"&&a.status!=="baixado"&&qn(a)<=(Number(a.min)||0);
 const lateL=l=>l.due&&l.due<today();
 const stOf=a=>a.status==="baixado"||a.status==="manutencao"?a.status:used(a)?(used(a)>=qn(a)?"em_uso":"parcial"):"disponivel";
-let A=[],E=[],K=[],R=[],CFG={approval:true},db=null,files=null,dl=null,U=null,me={id:null,name:""},admin=false,canW=true,loaded=false;
+let canV=false;let A=[],E=[],K=[],R=[],CFG={approval:true},db=null,files=null,dl=null,U=null,me={id:null,name:""},admin=false,canW=true,loaded=false;
 let q="",fc="",fs="all",cur="equip",page=1,sel=new Set(),pend=null,hq="";const NM={};
 
 function note(t,ms){const n=$("#note");n.textContent=t;n.style.display=t?"block":"none";clearTimeout(note.t);if(ms)note.t=setTimeout(()=>note(""),ms)}
@@ -224,7 +224,7 @@ function painel(){
   <div class="kpis">${Object.keys(TY).map((k,i)=>`<a class="kpi" href="#${Object.keys(RT)[i]}" style="--c:${["var(--blue)","var(--maint)","#0d9488","#64748b"][i]}"><span>${TY[k]}</span><b>${act.filter(a=>tp(a)===k).length}</b><small>${k==="cons"?lw.length+" com estoque baixo":act.filter(a=>tp(a)===k).reduce((s,a)=>s+qn(a),0)+" unidades"}</small></a>`).join("")}
   <a class="kpi" href="#retiradas" style="--c:var(--warn)"><span>Fora da produtora</span><b>${out.reduce((s,x)=>s+(Number(x.l.qty)||0),0)}</b><small>${new Set(out.map(x=>x.l.job)).size} jobs · ${late.length} atrasados</small></a>
   <a class="kpi" href="#aprovacoes" style="--c:${pn.length?"var(--warn)":"var(--dim)"}"><span>Aguardando aprovação</span><b>${pn.length}</b><small>${pn.length?"pedidos de retirada":"nada pendente"}</small></a>
-  <div class="kpi" style="--c:var(--ok)"><span>Valor do patrimônio</span><b>${brl(act.reduce((s,a)=>s+tot(a),0))}</b><small>itens com valor informado</small></div></div>
+  </div>
   <div class="grid2"><div class="panel"><h3>Situação do acervo</h3>
     <div class="stbar">${Object.keys(ST).map(k=>`<i style="width:${cnt(k)/n*100}%;background:${ST[k][1]}"></i>`).join("")}</div>
     <div class="legend">${Object.keys(ST).map(k=>`<span><span style="color:${ST[k][1]}">●</span> ${ST[k][0]} <b style="color:var(--ink)">${cnt(k)}</b></span>`).join("")}</div>
@@ -250,7 +250,7 @@ function lista(){
   const act=base.filter(a=>a.status!=="baixado"),np=act.filter(a=>test(a,"pend")).length;
   $("#v-lista").innerHTML=`<div class="head"><div><h1>${TY[cur]}</h1><p>${SUB[cur]} · <b>${act.length} ${act.length===1?"item":"itens"}</b></p></div>
   <div class="bt"><button class="btn" data-csv>Exportar CSV</button>${admin?`<button class="btn pri" data-new>+ Novo item</button>`:""}</div></div>
-  ${act.length?`<div class="kpis">${cs?`<div class="kpi"><span>Itens</span><b>${act.length}</b></div><div class="kpi" style="--c:var(--bad)"><span>Estoque baixo</span><b>${act.filter(low).length}</b></div><div class="kpi" style="--c:var(--ok)"><span>Valor em estoque</span><b>${brl(act.reduce((s,a)=>s+tot(a),0))}</b></div>`:
+  ${act.length?`<div class="kpis">${cs?`<div class="kpi"><span>Itens</span><b>${act.length}</b></div><div class="kpi" style="--c:var(--bad)"><span>Estoque baixo</span><b>${act.filter(low).length}</b></div>${canV?`<div class="kpi" style="--c:var(--ok)"><span>Valor em estoque</span><b>${brl(act.reduce((s,a)=>s+tot(a),0))}</b></div>`:""}`:
   `<div class="kpi"><span>Total de itens</span><b>${act.length}</b><small>${act.reduce((s,a)=>s+qn(a),0)} unidades</small></div><div class="kpi" style="--c:var(--ok)"><span>Disponíveis</span><b>${act.filter(a=>test(a,"disponivel")).length}</b><small>${act.reduce((s,a)=>s+avail(a),0)} un. livres</small></div><div class="kpi" style="--c:var(--warn)"><span>Em uso</span><b>${act.filter(a=>used(a)).length}</b><small>${act.reduce((s,a)=>s+used(a),0)} un. fora</small></div><a class="kpi" href="#aprovacoes" style="--c:${np?"var(--warn)":"var(--dim)"}"><span>Pendentes</span><b>${np}</b><small>aguardando aprovação</small></a>`}</div>`:""}
   <div class="seg" id="seg">${(cs?FC:F).map(([k,l])=>{const c=k==="all"?0:base.filter(a=>test(a,k)).length;return `<button class="${fs===k?"on":""}" data-f="${k}">${l}${c?`<span>${c}</span>`:""}</button>`}).join("")}</div>
   <div class="tools"><input id="q" type="search" placeholder="Buscar por nome, código, cor, local, job, com quem está…" value="${h(q)}">
@@ -302,9 +302,9 @@ function relatorios(){
   const lost=E.filter(e=>e.kind==="missing").length;
   const barl=(rows,f)=>{const mx=Math.max(1,...rows.map(r=>r[1]));return rows.map(([l,v])=>`<div class="bar"><span>${h(l)}</span><div class="t"><i style="width:${v/mx*100}%"></i></div><em>${f(v)}</em></div>`).join("")};
   $("#v-relatorios").innerHTML=`<div class="head"><div><h1>Relatórios</h1><p>Com base nas últimas <b>${E.length} movimentações</b></p></div><div class="bt"><button class="btn" data-csv>Exportar acervo (CSV)</button></div></div>
-  <div class="kpis"><div class="kpi"><span>Unidades retiradas</span><b>${out.reduce((s,e)=>s+(Number(e.qty)||1),0)}</b></div><div class="kpi" style="--c:#a78bfa"><span>Jobs atendidos</span><b>${new Set(out.concat(co).map(e=>e.job).filter(Boolean)).size}</b></div><div class="kpi" style="--c:var(--bad)"><span>Faltas na devolução</span><b>${lost}</b></div><div class="kpi" style="--c:var(--warn)"><span>Gasto com manutenção</span><b>${brl(mcs)}</b></div><div class="kpi" style="--c:#14b8a6"><span>Consumíveis usados</span><b>${brl(cc)}</b></div></div>
+  <div class="kpis"><div class="kpi"><span>Unidades retiradas</span><b>${out.reduce((s,e)=>s+(Number(e.qty)||1),0)}</b></div><div class="kpi" style="--c:#a78bfa"><span>Jobs atendidos</span><b>${new Set(out.concat(co).map(e=>e.job).filter(Boolean)).size}</b></div><div class="kpi" style="--c:var(--bad)"><span>Faltas na devolução</span><b>${lost}</b></div>${canV?`<div class="kpi" style="--c:var(--warn)"><span>Gasto com manutenção</span><b>${brl(mcs)}</b></div><div class="kpi" style="--c:#14b8a6"><span>Consumíveis usados</span><b>${brl(cc)}</b></div>`:""}</div>
   <div class="grid2"><div class="panel"><h3>Itens que mais saem</h3><div class="bars">${barl(top.map(t=>[t.e.tag+" · "+t.e.name,t.n]),v=>v+" un.")||`<div class="empty">Sem retiradas ainda.</div>`}</div>
-  <h3 style="margin-top:24px">Valor por tipo</h3><div class="bars">${barl(Object.keys(TY).map(k=>[TY[k],A.filter(a=>tp(a)===k&&a.status!=="baixado").reduce((s,a)=>s+tot(a),0)]),brl)}</div></div>
+  ${canV?`<h3 style="margin-top:24px">Valor por tipo</h3><div class="bars">${barl(Object.keys(TY).map(k=>[TY[k],A.filter(a=>tp(a)===k&&a.status!=="baixado").reduce((s,a)=>s+tot(a),0)]),brl)}</div>`:""}</div>
   <div class="panel"><h3>Movimento por job</h3><div class="bars">${barl(byJob,v=>v+" un.")||`<div class="empty">Sem jobs ainda.</div>`}</div>
   <h3 style="margin-top:24px">Manutenções pagas</h3>${mc.slice(0,6).map(ev).join("")||`<div class="empty">Nenhuma ainda.</div>`}</div></div>`;
 }
@@ -314,9 +314,9 @@ function historico(){const t=norm(hq),L=E.filter(e=>!t||norm([e.tag,e.name,e.wha
   $("#v-historico").innerHTML=`<div class="head"><div><h1>Histórico</h1><p>Últimas <b>${E.length} movimentações</b></p></div></div><div class="tools"><input id="hq" type="search" placeholder="Buscar por item, job, pessoa…" value="${h(hq)}"></div><div class="panel">${L.slice(0,300).map(ev).join("")||`<div class="empty">Sem movimentações.</div>`}</div>`;
   $("#hq").oninput=e=>{hq=e.target.value;historico()}}
 
-const views={painel,lista,kits,retiradas,aprovacoes,relatorios,historico,equipe};
+const views={painel,lista,kits,retiradas,aprovacoes,relatorios,historico,equipe,valores};
 function route(){
-  let v=location.hash.slice(1);if(v==="sair"){sb.auth.signOut();return}if(v==="equipe"&&!admin)v="painel";if(v.startsWith("i-")){pend=v.slice(2);v="painel"}
+  let v=location.hash.slice(1);if(v==="sair"){sb.auth.signOut();return}if(v==="equipe"&&!admin)v="painel";if(v==="valores"&&!canV)v="painel";if(v.startsWith("i-")){pend=v.slice(2);v="painel"}
   if(RT[v]&&cur!==RT[v]){cur=RT[v];fs="all";fc="";page=1;sel.clear()}
   const view=RT[v]?"lista":views[v]&&v!=="lista"?v:"painel";
   for(const k in views)$("#v-"+k).hidden=k!==view;
@@ -392,12 +392,12 @@ function detail(id){
   const mv=dir=>{modal(`<h2>${dir>0?"Entrada":"Saída"} · ${h(a.name)}</h2><p class="mute" style="margin:0 0 12px">Em estoque: ${h(qn(a))} ${h(a.unit||"un.")}</p><div class="fm"><label>Quantidade *<input type="number" min="0" step="any" name="n"></label>${dir>0?`<label>Valor pago (R$, total)<input type="number" min="0" step="0.01" name="cost"></label><label class="full">Onde comprou<input name="obs"></label>`:`<label>Para qual job<input name="job" list="jl"><datalist id="jl">${jobs().map(j=>`<option value="${h(j)}">`).join("")}</datalist></label><label class="full">Quem retirou<input name="obs" value="${h(me.name)}"></label>`}</div>${acts()}`);
     $("#ok").onclick=()=>{const v=vals(),n=parseFloat(v.n)||0,c=qn(fresh(id)||a);if(n<=0)return bad("Informe a quantidade.");if(dir<0&&n>c)return bad(`Só há ${c} em estoque.`);
       const cost=dir>0?parseFloat(v.cost)||0:n*(Number(a.value)||0);
-      save(async()=>{await ref.update({qty:c+dir*n});await log(a,dir>0?"cons_in":"cons_out",dir>0?"Entrada de estoque":"Saída de estoque",[`${dir>0?"+":"−"}${n} ${a.unit||"un."}`,v.job,v.obs,cost&&brl(cost)].filter(Boolean).join(" · "),{job:v.job||"",cost,qty:n})})}};
+      save(async()=>{await ref.update({qty:c+dir*n});await log(a,dir>0?"cons_in":"cons_out",dir>0?"Entrada de estoque":"Saída de estoque",[`${dir>0?"+":"−"}${n} ${a.unit||"un."}`,v.job,v.obs].filter(Boolean).join(" · "),{job:v.job||"",cost,qty:n})})}};
   on("#cin",()=>mv(1));on("#cout",()=>mv(-1));
   on("#mt",()=>{modal(`<h2>Enviar para manutenção</h2><div class="fm"><label class="full">Problema / serviço *<input name="desc"></label><label>Onde (assistência)<input name="where"></label><label>Previsão de volta<input type="date" name="until"></label></div>${acts()}`);
     $("#ok").onclick=()=>{const v=vals();if(!v.desc)return bad("Descreva o problema.");save(async()=>{await ref.update({status:"manutencao",maint:v});await log(a,"maint","Enviado p/ manutenção",v.desc+(v.where?" · "+v.where:""))})}});
   on("#mb",()=>{modal(`<h2>Voltou da manutenção</h2><div class="fm"><label>Custo (R$)<input type="number" min="0" step="0.01" name="cost"></label><label>Condição agora${condSel("cond",a.cond)}</label><label class="full">O que foi feito<input name="done"></label></div>${acts()}`);
-    $("#ok").onclick=()=>{const v=vals(),c=parseFloat(v.cost)||0;save(async()=>{await ref.update({status:"disponivel",maint:null,cond:v.cond});await log(a,"maint_back","Voltou da manutenção",[mt.desc,v.done,c&&brl(c)].filter(Boolean).join(" · "),{cost:c})})}});
+    $("#ok").onclick=()=>{const v=vals(),c=parseFloat(v.cost)||0;save(async()=>{await ref.update({status:"disponivel",maint:null,cond:v.cond});await log(a,"maint_back","Voltou da manutenção",[mt.desc,v.done].filter(Boolean).join(" · "),{cost:c})})}});
   on("#bx",()=>{modal(`<h2>Dar baixa em ${h(a.name)}</h2><div class="fm"><label class="full">Motivo<select name="why"><option>Quebrado sem conserto</option><option>Perdido / extraviado</option><option>Vendido</option><option>Doado</option><option>Outro</option></select></label><label class="full">Detalhe<input name="d"></label></div>${acts("Dar baixa")}`);
     $("#ok").onclick=()=>{const v=vals();save(async()=>{await ref.update({status:"baixado"});await log(a,"baixa","Baixa",v.why+(v.d?" · "+v.d:""))})}});
   on("#rv",()=>save(async()=>{await ref.update({status:"disponivel"});await log(a,"edit","Reativado")}));
@@ -472,8 +472,9 @@ function equipe(){
   const L=[...P].sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   $("#v-equipe").innerHTML=`<div class="head"><div><h1>Equipe</h1><p>Quem entra no sistema e o que cada um pode fazer · <b>${L.filter(p=>p.role!=="inativo").length} com acesso</b></p></div><div class="bt"><button class="btn pri" data-mnew>+ Nova pessoa</button></div></div>
   <div class="panel" style="padding:0">${L.map(p=>`<div class="rq"><div><b>${h(p.name)}</b>${p.id===me.id?` <span class="dim">(você)</span>`:""}<small class="mute" style="display:block">${h(p.email||"")}</small></div>
-  <div class="bt"><select data-role="${h(p.id)}" ${p.id===me.id?"disabled":""} aria-label="Perfil" style="min-height:42px;border:1px solid var(--line);background:var(--in);border-radius:10px;padding:0 10px;color:var(--ink)">${Object.entries(ROLE).map(([k,l])=>`<option value="${k}" ${p.role===k?"selected":""}>${l}</option>`).join("")}</select><button class="btn" data-mpw="${h(p.id)}">Nova senha</button>${p.id===me.id?"":`<button class="btn dang" data-mdel="${h(p.id)}">Remover</button>`}</div></div>`).join("")||`<div class="empty">Ninguém cadastrado.</div>`}</div>
-  <p class="dim" style="margin-top:14px"><small><b>Administrador</b>: cadastra, edita, aprova e gerencia a equipe. <b>Equipe</b>: retira, devolve e pede aprovação. <b>Somente leitura</b>: só consulta. <b>Sem acesso</b>: bloqueado.</small></p>`;
+  <div class="bt"><label class="pill" style="gap:8px;font-weight:500;color:var(--mute);min-height:42px;cursor:${p.role==="admin"?"default":"pointer"}" title="Pode ver a aba Valores"><input type="checkbox" class="ck" data-vv="${h(p.id)}" ${p.role==="admin"||p.ve_valores?"checked":""} ${p.role==="admin"?"disabled":""}> Vê valores</label><select data-role="${h(p.id)}" ${p.id===me.id?"disabled":""} aria-label="Perfil" style="min-height:42px;border:1px solid var(--line);background:var(--in);border-radius:10px;padding:0 10px;color:var(--ink)">${Object.entries(ROLE).map(([k,l])=>`<option value="${k}" ${p.role===k?"selected":""}>${l}</option>`).join("")}</select><button class="btn" data-mpw="${h(p.id)}">Nova senha</button>${p.id===me.id?"":`<button class="btn dang" data-mdel="${h(p.id)}">Remover</button>`}</div></div>`).join("")||`<div class="empty">Ninguém cadastrado.</div>`}</div>
+  <p class="dim" style="margin-top:14px"><small><b>Vê valores</b>: libera a aba Valores 🔒 e os valores dos itens. Quem não tem não vê nenhum valor em lugar nenhum. <b>Administrador</b>: cadastra, edita, aprova e gerencia a equipe. <b>Equipe</b>: retira, devolve e pede aprovação. <b>Somente leitura</b>: só consulta. <b>Sem acesso</b>: bloqueado.</small></p>`;
+  $$("[data-vv]").forEach(c=>c.onchange=async()=>{const {error}=await sb.from("profiles").update({ve_valores:c.checked}).eq("id",c.dataset.vv);note(error?"Não foi possível salvar.":c.checked?"Agora essa pessoa vê os valores.":"Valores escondidos para essa pessoa.",3000)});
   $$("[data-role]").forEach(s=>s.onchange=async()=>{const {error}=await sb.from("profiles").update({role:s.value}).eq("id",s.dataset.role);note(error?"Não foi possível mudar o perfil.":"Perfil atualizado.",3000)});
   $$("[data-mnew]").forEach(b=>b.onclick=()=>{modal(`<h2>Nova pessoa</h2><div class="fm"><label class="full">Nome *<input name="name"></label><label class="full">E-mail *<input name="email" type="email"></label><label>Senha provisória *<input name="password" type="text" minlength="6" placeholder="mín. 6 caracteres"></label><label>Perfil<select name="role"><option value="equipe">Equipe</option><option value="admin">Administrador</option><option value="leitura">Somente leitura</option></select></label></div><p class="dim"><small>Passe o e-mail e a senha para a pessoa. Se ela esquecer, você cria uma nova aqui em “Nova senha”.</small></p>${acts("Cadastrar")}`);
     $("#ok").onclick=()=>{const v=vals();if(!v.name||!v.email||v.password.length<6)return bad("Preencha nome, e-mail e uma senha de pelo menos 6 caracteres.");save(async()=>{await fn({action:"create",...v});note(v.name+" cadastrado(a).",4000)})}});
@@ -481,6 +482,22 @@ function equipe(){
     $("#ok").onclick=()=>{const v=vals();if(v.password.length<6)return bad("Mínimo de 6 caracteres.");save(async()=>{await fn({action:"password",id:p.id,password:v.password});note("Senha alterada.",3000)})}});
   $$("[data-mdel]").forEach(b=>b.onclick=()=>{const p=P.find(x=>x.id===b.dataset.mdel);modal(`<h2>Remover ${h(p.name)}?</h2><p class="mute">A conta é apagada e a pessoa não entra mais. O histórico do que ela fez continua. Para só bloquear, mude o perfil para “Sem acesso”.</p>${acts("Remover","dang")}`);
     $("#ok").onclick=()=>save(async()=>{await fn({action:"delete",id:p.id});note("Removido(a).",3000)})});
+}
+let vq="",vt="";
+function valores(){
+  const t=norm(vq),act=A.filter(a=>a.status!=="baixado");
+  const L=act.filter(a=>(!vt||tp(a)===vt)&&(!t||norm(a.tag+" "+a.name+" "+a.cat).includes(t))).sort((x,y)=>tot(y)-tot(x));
+  const sum=k=>act.filter(a=>tp(a)===k).reduce((s,a)=>s+tot(a),0),all=act.reduce((s,a)=>s+tot(a),0),sem=act.filter(a=>!(Number(a.value)>0)).length;
+  $("#v-valores").innerHTML=`<div class="head"><div><h1>Valores 🔒</h1><p>Visível só para você e para quem você liberar em Equipe · <b>${sem} itens sem valor</b></p></div><div class="bt"><button class="btn" id="vcsv">Exportar valores (CSV)</button></div></div>
+  <div class="kpis"><div class="kpi" style="--c:var(--ok)"><span>Total</span><b>${brl(all)}</b></div>${Object.keys(TY).map((k,i)=>`<div class="kpi" style="--c:${["var(--blue)","var(--maint)","#0d9488","#64748b"][i]}"><span>${TY[k]}</span><b>${brl(sum(k))}</b></div>`).join("")}</div>
+  <div class="seg" id="vseg">${[["","Todos"],...Object.entries(TY)].map(([k,l])=>`<button class="${vt===k?"on":""}" data-vt="${k}">${l}</button>`).join("")}</div>
+  <div class="tools"><input id="vq" type="search" placeholder="Buscar item…" value="${h(vq)}"></div>
+  <div class="tbl"><div class="tr th rt"><span></span><span>Item</span><span>Tipo · categoria</span><span>Qtd</span><span style="text-align:right">Unitário · total</span></div>
+  ${L.map(a=>`<div class="tr rt" data-open="${h(a.id)}"><div class="ph" ${photo(a)}>${purl(a)?"":"—"}</div><div><div class="nm">${h(a.name)}</div><div class="sub"><span class="code">${h(a.tag)}</span></div></div><div class="cat">${h(TY[tp(a)])}<small>${h(a.cat)}</small></div><div class="qt">${h(qn(a))}</div><div class="qt" style="text-align:right">${Number(a.value)>0?`${brl(a.value)}<small style="display:block;color:var(--ink);font-weight:600">${brl(tot(a))}</small>`:`<span class="dim">sem valor</span>`}</div></div>`).join("")||`<div class="empty">Nada encontrado.</div>`}</div>
+  <p class="dim" style="margin-top:12px"><small>Para mudar um valor, abra o item → Editar → Valor unitário.</small></p>`;
+  $("#vq").oninput=e=>{vq=e.target.value;valores()};$("#vseg").onclick=e=>{const b=e.target.closest("[data-vt]");if(b){vt=b.dataset.vt;valores()}};
+  $("#vcsv").onclick=()=>{const c=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+    dl.save({filename:"valores-na-estrada-"+today()+".csv",data:"\ufeff"+["Código;Item;Tipo;Categoria;Qtd;Valor unitário;Valor total"].concat(L.map(a=>[a.tag,a.name,TY[tp(a)],a.cat,qn(a),String(Number(a.value)||0).replace(".",","),String(tot(a)).replace(".",",")].map(c).join(";"))).join("\n")})};
 }
 function cfg(){modal(`<h2>Regras de aprovação</h2><label class="sw"><input type="checkbox" class="ck" id="ap" ${CFG.approval!==false?"checked":""}><span><b>Retirada da equipe precisa de aprovação</b><small class="mute" style="display:block">Desmarcado, quem é da equipe retira direto. Administradores sempre retiram direto.</small></span></label>
   <p class="dim"><small>Administradores são o dono e quem tem acesso de edição. A equipe são as pessoas com acesso de colaborador.</small></p>${acts("Salvar")}`);
@@ -509,7 +526,7 @@ async function csv(){
   const L=RT[location.hash.slice(1)]?A.filter(a=>tp(a)===cur):A;
   const cols=[["tag","Código"],["type","Tipo"],["name","Nome"],["cat","Categoria"],["serial","Cor / nº de série"],["brand","Marca"],["model","Modelo / tamanho"],["qty","Qtd. total"],["free","Qtd. livre"],["used","Qtd. em uso"],["unit","Unidade"],["status","Status"],["cond","Condição"],["loc","Localização"],["value","Valor unitário"],["notes","Observações"]];
   const c=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const g=(a,k)=>k==="type"?TY[tp(a)]:k==="status"?(tp(a)==="cons"?"":ST[stOf(a)][0]):k==="cond"?(CD[a.cond]||CD.bom)[0]:k==="free"?avail(a):k==="used"?used(a):k==="value"?String(a.value||0).replace(".",","):a[k];
+  const g=(a,k)=>k==="type"?TY[tp(a)]:k==="status"?(tp(a)==="cons"?"":ST[stOf(a)][0]):k==="cond"?(CD[a.cond]||CD.bom)[0]:k==="free"?avail(a):k==="used"?used(a):k==="value"?(canV?String(a.value||0).replace(".",","):""):a[k];
   const data="﻿"+[cols.map(x=>x[1]).join(";")].concat(L.map(a=>cols.map(([k])=>c(g(a,k))).join(";"))).join("\n");
   if(dl){try{await dl.save({filename:"acervo-na-estrada-"+today()+".csv",data})}catch(e){}return}
   try{await navigator.clipboard.writeText(data);note("CSV copiado. Cole numa planilha.",4000)}catch(e){note("Não foi possível exportar daqui.",4000)}
@@ -543,21 +560,23 @@ route();
 const SB_URL="https://rvnivjrxampelqpolpas.supabase.co",SB_KEY="sb_publishable_oNbzBvTMX4J1YZhL0wIh4A_am6IdyCP";
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
 const TB={assets:{min:"min_qty",value:"unit_value",created:null},kits:{created:null},requests:{to:"to_name",out:"out_date",by:"by_user",decidedBy:"decided_by",decidedAt:"decided_at"},events:{by:"by_user",id:null}};
-const toRow=(c,o)=>{const m=TB[c]||{},r={};for(const k in o){if(k in m){if(m[k])r[m[k]]=o[k]}else r[k]=o[k]}if(c==="assets"&&"bought" in r&&!r.bought)r.bought=null;if(c==="assets"&&r.photo===undefined)delete r.photo;return r};
+const toRow=(c,o)=>{const m=c==="assets"?{...TB.assets,value:null}:(TB[c]||{}),r={};for(const k in o){if(k in m){if(m[k])r[m[k]]=o[k]}else r[k]=o[k]}if(c==="assets"&&"bought" in r&&!r.bought)r.bought=null;if(c==="assets"&&r.photo===undefined)delete r.photo;return r};
 const fromRow=(c,row)=>{const m=TB[c]||{},back={};for(const k in m)if(m[k])back[m[k]]=k;const o={};for(const k in row){if(k==="created_at"||k==="updated_at")continue;o[back[k]||k]=row[k]===null?undefined:row[k]}return o};
 async function run(q){const {error}=await q;if(error){const m=error.message||"";throw{code:/row-level|permission|42501/i.test(m+error.code)?"invalid_argument":"unavailable",msg:/Somente administradores/.test(m)?m.replace(/^.*?(Somente)/,"$1")+".":undefined}}}
 const rtimers={};
-function listen(c,o,cb,err){const t=c;const go=async()=>{let q=sb.from(t).select("*");if(o.order)q=q.order(o.order[0]==="at"?"at":o.order[0],{ascending:o.order[1]!=="desc"});q=q.limit(o.limit||5000);const {data,error}=await q;if(error){err&&err(error);return}cb({docs:data.map(r=>({id:String(r.id),data:()=>fromRow(c,r)})),metadata:{fromCache:false}})};
+async function saveVal(c,id,p){if(c==="assets"&&"value" in p&&admin){const v=Number(p.value);await run(sb.from("asset_values").upsert({asset_id:id,unit_value:v>0?v:null,updated_at:new Date().toISOString()}))}}
+function listen(c,o,cb,err){const t=c;const go=async()=>{let q=sb.from(c==="events"?"events_view":t).select("*");if(o.order)q=q.order(o.order[0]==="at"?"at":o.order[0],{ascending:o.order[1]!=="desc"});q=q.limit(o.limit||5000);const {data,error}=await q;if(error){err&&err(error);return}cb({docs:data.map(r=>({id:String(r.id),data:()=>fromRow(c,r)})),metadata:{fromCache:false}})};
   go();sb.channel("rt-"+t).on("postgres_changes",{event:"*",schema:"public",table:t},()=>{clearTimeout(rtimers[t]);rtimers[t]=setTimeout(go,250)}).subscribe();
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)go()});return()=>{}}
 const col=(c,o={})=>({doc:id=>ref(c,id||(crypto.randomUUID?crypto.randomUUID():rid()+rid())),add:x=>run(sb.from(c).insert(toRow(c,x))),orderBy:(f,d)=>col(c,{...o,order:[f,d]}),limit:n=>col(c,{...o,limit:n}),onSnapshot:(cb,er)=>listen(c,o,cb,er)});
 const ref=(c,id)=>c==="config"?{set:d=>run(sb.from("settings").update({approval:!!d.approval}).eq("id",1)),onSnapshot:(cb,er)=>listen("settings",{},s=>{const r=s.docs[0];cb({exists:!!r,data:()=>({approval:r?r.data().approval:true})})},er)}:
-  {id,update:p=>run(sb.from(c).update(toRow(c,p)).eq("id",id)),set:d=>run(sb.from(c).upsert({...toRow(c,d),id})),delete:()=>run(sb.from(c).delete().eq("id",id))};
+  {id,update:async p=>{await run(sb.from(c).update(toRow(c,p)).eq("id",id));await saveVal(c,id,p)},set:async d=>{await run(sb.from(c).upsert({...toRow(c,d),id}));await saveVal(c,id,d)},delete:()=>run(sb.from(c).delete().eq("id",id))};
 const DB={doc:p=>{const [c,id]=p.split("/");return ref(c,id)},collection:c=>col(c)};
 async function fn(body){const {data:{session}}=await sb.auth.getSession();const r=await fetch(SB_URL+"/functions/v1/usuarios",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+(session?session.access_token:SB_KEY)},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw{msg:j.error||"Não foi possível concluir."};return j}
 async function upPhoto(f){const ext=(f.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";const p=rid()+rid()+"."+ext;const {error}=await sb.storage.from("fotos").upload(p,f,{contentType:f.type||"image/jpeg"});if(error)throw{msg:"Não foi possível enviar a foto."};return sb.storage.from("fotos").getPublicUrl(p).data.publicUrl}
 dl={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:filename.endsWith(".csv")?"text/csv;charset=utf-8":"text/html;charset=utf-8"}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}};
-let P=[],started=false;
+let P=[],started=false,RAW=[],VAL={};
+const mergeA=()=>{A=RAW.map(a=>VAL[a.id]!=null?{...a,value:Number(VAL[a.id])}:a)};
 const ROLE={admin:"Administrador",equipe:"Equipe",leitura:"Somente leitura",inativo:"Sem acesso"};
 
 /* ---------- login ---------- */
@@ -581,12 +600,13 @@ async function start(session){
   if(!session){showAuth("login");return}
   const {data:pr}=await sb.from("profiles").select("*").eq("id",session.user.id).maybeSingle();
   if(!pr||pr.role==="inativo"){showAuth("blocked");return}
-  hideAuth();me={id:session.user.id,name:pr.name||session.user.email};admin=pr.role==="admin";canW=admin||pr.role==="equipe";files=admin?{}:null;db=DB;NM[me.id]=me.name;
-  $("#un").textContent=me.name;$("#ur").textContent=ROLE[pr.role]||"";$("#av").textContent=(me.name||"?")[0].toUpperCase();$("#navEq").hidden=!admin;
+  hideAuth();me={id:session.user.id,name:pr.name||session.user.email};admin=pr.role==="admin";canW=admin||pr.role==="equipe";canV=admin||(!!pr.ve_valores&&pr.role!=="inativo");files=admin?{}:null;db=DB;NM[me.id]=me.name;
+  $("#un").textContent=me.name;$("#ur").textContent=ROLE[pr.role]||"";$("#av").textContent=(me.name||"?")[0].toUpperCase();$("#navEq").hidden=!admin;$("#navVal").hidden=!canV;
   if(started){route();return}started=true;
   const tm=setTimeout(()=>note("Não consegui carregar o cadastro ainda. Verifique a conexão."),10000);
   db.collection("profiles").onSnapshot(s=>{P=s.docs.map(d=>({...d.data(),id:d.id}));for(const p of P)NM[p.id]=p.name||p.email||"alguém";route()},()=>{});
-  db.collection("assets").onSnapshot(s=>{A=s.docs.map(d=>({...d.data(),id:d.id}));loaded=true;clearTimeout(tm);if($("#note").textContent.startsWith("Não consegui"))note("");route()},()=>{clearTimeout(tm);note("O cadastro não pôde ser carregado.")});
+  if(canV)listen("asset_values",{},s=>{VAL={};for(const d of s.docs){const r=d.data();VAL[r.asset_id]=r.unit_value}mergeA();route()},()=>{});
+  db.collection("assets").onSnapshot(s=>{RAW=s.docs.map(d=>({...d.data(),id:d.id}));mergeA();loaded=true;clearTimeout(tm);if($("#note").textContent.startsWith("Não consegui"))note("");route()},()=>{clearTimeout(tm);note("O cadastro não pôde ser carregado.")});
   db.collection("kits").onSnapshot(s=>{K=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));route()},()=>{});
   db.collection("requests").orderBy("at","desc").limit(300).onSnapshot(s=>{R=s.docs.map(d=>({...d.data(),id:d.id}));route()},()=>{});
   db.doc("config/settings").onSnapshot(s=>{CFG=s.exists?{...s.data()}:{approval:true};route()},()=>{});
