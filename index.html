@@ -211,7 +211,7 @@ const tot=a=>(Number(a.value)||0)*qn(a);
 const low=a=>tp(a)==="cons"&&a.status!=="baixado"&&qn(a)<=(Number(a.min)||0);
 const lateL=l=>l.due&&l.due<today();
 const stOf=a=>a.status==="baixado"||a.status==="manutencao"?a.status:used(a)?(used(a)>=qn(a)?"em_uso":"parcial"):"disponivel";
-let canV=false;let A=[],E=[],K=[],R=[],CFG={approval:true},db=null,files=null,dl=null,U=null,me={id:null,name:""},admin=false,canW=true,loaded=false;
+let canV=false,canA=false;let A=[],E=[],K=[],R=[],CFG={approval:true},db=null,files=null,dl=null,U=null,me={id:null,name:""},admin=false,canW=true,loaded=false;
 let q="",fc="",fs="all",cur="equip",page=1,sel=new Set(),pend=null,hq="";const NM={};
 
 function note(t,ms){const n=$("#note");n.textContent=t;n.style.display=t?"block":"none";clearTimeout(note.t);if(ms)note.t=setTimeout(()=>note(""),ms)}
@@ -225,7 +225,7 @@ const jobs=()=>[...new Set(A.flatMap(a=>(a.loans||[]).map(l=>l.job)).concat(E.ma
 const who=id=>id?(id===me.id?(me.name||"você"):(NM[id]||"alguém")):"";
 async function resolve(ids){return;ids=[...new Set(ids.filter(i=>i&&!(i in NM)))];if(!ids.length)return;const ps=await U.profiles(ids);for(const i of ids)NM[i]=ps[i]?.name||"alguém";route()}
 const pending=()=>R.filter(r=>r.status==="pending");
-const needsOK=()=>!admin&&CFG.approval!==false;
+const needsOK=()=>!canA&&CFG.approval!==false;
 
 /* ---------- views ---------- */
 function painel(){
@@ -298,14 +298,14 @@ function retiradas(){
   <div class="tbl">${xs.map(({a,l})=>`<div class="tr rt" data-open="${h(a.id)}"><div class="ph" ${photo(a)}>${a.photo?"":"—"}</div><div><div class="nm">${h(a.name)}</div><div class="sub"><span class="code">${h(a.tag)}</span>${l.missing?bd(["Faltando","var(--bad)"]):""}</div></div><div class="cat">com ${h(l.to)}<small>saiu ${fd(l.out)}${l.by?" · por "+h(who(l.by)):""}</small></div><div class="qt"><b>${h(l.qty)}</b> un.</div><div class="qt" style="color:${lateL(l)?"var(--bad)":"var(--mute)"}">volta ${fd(l.due)}</div></div>`).join("")}</div>`).join("")||`<div class="panel empty">Nada fora da produtora agora.</div>`}`;
 }
 function aprovacoes(){
-  const mine=r=>r.by===me.id,vis=R.filter(r=>admin||mine(r));
+  const mine=r=>r.by===me.id,vis=R.filter(r=>canA||mine(r));
   const P=vis.filter(r=>r.status==="pending"),D=vis.filter(r=>r.status!=="pending").sort((a,b)=>(b.decidedAt||b.at)-(a.decidedAt||a.at)).slice(0,30);
   const card=r=>{const a=A.find(x=>x.id===r.asset);return `<div class="rq"><div><div class="sub" style="margin:0 0 6px"><span class="code">${h(r.tag)}</span><b>${h(r.name)}</b> <span class="dim">× ${h(r.qty)}</span></div>
   <small class="mute">${h(r.job||"sem job")} · com ${h(r.to)} · volta ${fd(r.due)} · pedido por ${h(who(r.by))} em ${ft(r.at)}</small>${r.notes?`<small class="dim" style="display:block">${h(r.notes)}</small>`:""}
   ${r.status!=="pending"?`<small style="display:block;color:${r.status==="approved"?"var(--ok)":"var(--bad)"}">${r.status==="approved"?"Aprovado":r.status==="rejected"?"Recusado":"Cancelado"}${r.decidedBy?" por "+h(who(r.decidedBy)):""}${r.reason?" · "+h(r.reason):""}</small>`:a&&avail(a)<r.qty?`<small style="display:block;color:var(--bad)">Só há ${avail(a)} livre(s) agora</small>`:""}</div>
-  <div class="bt">${r.status==="pending"?(admin?`<button class="btn dang" data-rej="${h(r.id)}">Recusar</button><button class="btn ok" data-apr="${h(r.id)}">Aprovar</button>`:mine(r)?`<button class="btn" data-can="${h(r.id)}">Cancelar</button>`:""):""}</div></div>`};
-  $("#v-aprovacoes").innerHTML=`<div class="head"><div><h1>Aprovações</h1><p>${admin?"Pedidos de retirada da equipe":"Seus pedidos de retirada"} · <b>${P.length} pendente${P.length===1?"":"s"}</b>${admin?` · aprovação ${CFG.approval!==false?"ligada":"desligada"}`:""}</p></div>
-  <div class="bt">${admin?`<button class="btn" data-cfg>Regras de aprovação</button>`:""}${admin&&P.length>1?`<button class="btn ok" data-aprall>Aprovar todos</button>`:""}</div></div>
+  <div class="bt">${r.status==="pending"?(canA?`<button class="btn dang" data-rej="${h(r.id)}">Recusar</button><button class="btn ok" data-apr="${h(r.id)}">Aprovar</button>`:mine(r)?`<button class="btn" data-can="${h(r.id)}">Cancelar</button>`:""):""}</div></div>`};
+  $("#v-aprovacoes").innerHTML=`<div class="head"><div><h1>Aprovações</h1><p>${canA?"Pedidos de retirada da equipe":"Seus pedidos de retirada"} · <b>${P.length} pendente${P.length===1?"":"s"}</b>${admin?` · aprovação ${CFG.approval!==false?"ligada":"desligada"}`:""}</p></div>
+  <div class="bt">${admin?`<button class="btn" data-cfg>Regras de aprovação</button>`:""}${canA&&P.length>1?`<button class="btn ok" data-aprall>Aprovar todos</button>`:""}</div></div>
   <div class="panel" style="padding:0">${P.map(card).join("")||`<div class="empty">Nenhum pedido aguardando.</div>`}</div>
   ${D.length?`<h3 style="margin:24px 0 10px;font-size:17px">Decididos</h3><div class="panel" style="padding:0">${D.map(card).join("")}</div>`:""}`;
 }
@@ -339,7 +339,7 @@ function route(){
   const ae=document.activeElement,id=ae&&ae.id,p=ae&&ae.selectionStart;
   views[view]();if(view!=="lista")$("#dock").hidden=true;
   if(id&&ae!==document.activeElement){const n=document.getElementById(id);if(n){n.focus();try{n.setSelectionRange(p,p)}catch(e){}}}
-  const pc=$("#pc"),pn=pending().filter(r=>admin||r.by===me.id).length;pc.hidden=!pn;pc.textContent=pn;
+  const pc=$("#pc"),pn=pending().filter(r=>canA||r.by===me.id).length;pc.hidden=!pn;pc.textContent=pn;
   if(pend&&loaded){const x=pend;pend=null;detail(x)||findTag(x)}
 }
 
@@ -426,7 +426,7 @@ function checkout(items,kit){
   if(!its.length)return note("Consumíveis saem pelo botão “− Saída” no próprio item.",4000);
   const ask=needsOK();
   modal(`<h2>${ask?"Solicitar retirada":"Retirar"}${kit?" · kit "+h(kit.name):its.length===1?" · "+h(its[0].name):` · ${its.length} itens`}</h2>
-  ${ask?`<p class="mute" style="margin:-6px 0 14px"><small>Seu pedido vai para aprovação de um administrador.</small></p>`:""}
+  ${ask?`<p class="mute" style="margin:-6px 0 14px"><small>Seu pedido vai para aprovação do produtor ou líder de captação.</small></p>`:""}
   <div class="fm"><label class="full">Job / cliente *<input name="job" list="jl" placeholder="Ex.: VIP Sushi, Porsche Cup"><datalist id="jl">${jobs().map(j=>`<option value="${h(j)}">`).join("")}</datalist></label>
   <label class="full">Responsável *<input name="to" value="${h(me.name)}"></label>
   <label>Saída<input type="date" name="out" value="${today()}"></label><label>Devolução prevista<input type="date" name="due"></label>
@@ -487,9 +487,10 @@ function equipe(){
   const L=[...P].sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   $("#v-equipe").innerHTML=`<div class="head"><div><h1>Equipe</h1><p>Quem entra no sistema e o que cada um pode fazer · <b>${L.filter(p=>p.role!=="inativo").length} com acesso</b></p></div><div class="bt"><button class="btn pri" data-mnew>+ Nova pessoa</button></div></div>
   <div class="panel" style="padding:0">${L.map(p=>`<div class="rq"><div><b>${h(p.name)}</b>${p.id===me.id?` <span class="dim">(você)</span>`:""}<small class="mute" style="display:block">${h(p.email||"")}</small></div>
-  <div class="bt"><label class="pill" style="gap:8px;font-weight:500;color:var(--mute);min-height:42px;cursor:${p.role==="admin"?"default":"pointer"}" title="Pode ver a aba Valores"><input type="checkbox" class="ck" data-vv="${h(p.id)}" ${p.role==="admin"||p.ve_valores?"checked":""} ${p.role==="admin"?"disabled":""}> Vê valores</label><select data-role="${h(p.id)}" ${p.id===me.id?"disabled":""} aria-label="Perfil" style="min-height:42px;border:1px solid var(--line);background:var(--in);border-radius:10px;padding:0 10px;color:var(--ink)">${Object.entries(ROLE).map(([k,l])=>`<option value="${k}" ${p.role===k?"selected":""}>${l}</option>`).join("")}</select><button class="btn" data-mpw="${h(p.id)}">Nova senha</button>${p.id===me.id?"":`<button class="btn dang" data-mdel="${h(p.id)}">Remover</button>`}</div></div>`).join("")||`<div class="empty">Ninguém cadastrado.</div>`}</div>
-  <p class="dim" style="margin-top:14px"><small><b>Vê valores</b>: libera a aba Valores 🔒 e os valores dos itens. Quem não tem não vê nenhum valor em lugar nenhum. <b>Administrador</b>: cadastra, edita, aprova e gerencia a equipe. <b>Equipe</b>: retira, devolve e pede aprovação. <b>Somente leitura</b>: só consulta. <b>Sem acesso</b>: bloqueado.</small></p>`;
+  <div class="bt"><label class="pill" style="gap:8px;font-weight:500;color:var(--mute);min-height:42px;cursor:${p.role==="admin"?"default":"pointer"}" title="Pode ver a aba Valores"><input type="checkbox" class="ck" data-vv="${h(p.id)}" ${p.role==="admin"||p.ve_valores?"checked":""} ${p.role==="admin"?"disabled":""}> Vê valores</label><label class="pill" style="gap:8px;font-weight:500;color:var(--mute);min-height:42px;cursor:${p.role==="admin"?"default":"pointer"}" title="Produtor / líder de captação: aprova as saídas de equipamentos"><input type="checkbox" class="ck" data-apv="${h(p.id)}" ${p.role==="admin"||p.aprova?"checked":""} ${p.role!=="equipe"?"disabled":""}> Aprova saídas</label><select data-role="${h(p.id)}" ${p.id===me.id?"disabled":""} aria-label="Perfil" style="min-height:42px;border:1px solid var(--line);background:var(--in);border-radius:10px;padding:0 10px;color:var(--ink)">${Object.entries(ROLE).map(([k,l])=>`<option value="${k}" ${p.role===k?"selected":""}>${l}</option>`).join("")}</select><button class="btn" data-mpw="${h(p.id)}">Nova senha</button>${p.id===me.id?"":`<button class="btn dang" data-mdel="${h(p.id)}">Remover</button>`}</div></div>`).join("")||`<div class="empty">Ninguém cadastrado.</div>`}</div>
+  <p class="dim" style="margin-top:14px"><small><b>Vê valores</b>: libera a aba Valores 🔒 e os valores dos itens. Quem não tem não vê nenhum valor em lugar nenhum. <b>Aprova saídas</b>: produtor ou líder de captação, que aprova ou recusa os pedidos de retirada da equipe e retira direto (só para perfil Equipe). <b>Administrador</b>: cadastra, edita, aprova e gerencia a equipe. <b>Equipe</b>: retira, devolve e pede aprovação. <b>Somente leitura</b>: só consulta. <b>Sem acesso</b>: bloqueado.</small></p>`;
   $$("[data-vv]").forEach(c=>c.onchange=async()=>{const {error}=await sb.from("profiles").update({ve_valores:c.checked}).eq("id",c.dataset.vv);note(error?"Não foi possível salvar.":c.checked?"Agora essa pessoa vê os valores.":"Valores escondidos para essa pessoa.",3000)});
+  $$("[data-apv]").forEach(c=>c.onchange=async()=>{const {error}=await sb.from("profiles").update({aprova:c.checked}).eq("id",c.dataset.apv);note(error?"Não foi possível salvar.":c.checked?"Agora essa pessoa aprova as saídas.":"Essa pessoa não aprova mais as saídas.",3000)});
   $$("[data-role]").forEach(s=>s.onchange=async()=>{const {error}=await sb.from("profiles").update({role:s.value}).eq("id",s.dataset.role);note(error?"Não foi possível mudar o perfil.":"Perfil atualizado.",3000)});
   $$("[data-mnew]").forEach(b=>b.onclick=()=>{modal(`<h2>Nova pessoa</h2><div class="fm"><label class="full">Nome *<input name="name"></label><label class="full">E-mail *<input name="email" type="email"></label><label>Senha provisória *<input name="password" type="text" minlength="6" placeholder="mín. 6 caracteres"></label><label>Perfil<select name="role"><option value="equipe">Equipe</option><option value="admin">Administrador</option><option value="leitura">Somente leitura</option></select></label></div><p class="dim"><small>Passe o e-mail e a senha para a pessoa. Se ela esquecer, você cria uma nova aqui em “Nova senha”.</small></p>${acts("Cadastrar")}`);
     $("#ok").onclick=()=>{const v=vals();if(!v.name||!v.email||v.password.length<6)return bad("Preencha nome, e-mail e uma senha de pelo menos 6 caracteres.");save(async()=>{await fn({action:"create",...v});note(v.name+" cadastrado(a).",4000)})}});
@@ -618,7 +619,7 @@ async function start(session){
   if(!session){showAuth("login");return}
   const {data:pr}=await sb.from("profiles").select("*").eq("id",session.user.id).maybeSingle();
   if(!pr||pr.role==="inativo"){showAuth("blocked");return}
-  hideAuth();me={id:session.user.id,name:pr.name||session.user.email};admin=pr.role==="admin";canW=admin||pr.role==="equipe";canV=admin||(!!pr.ve_valores&&pr.role!=="inativo");files=admin?{}:null;db=DB;NM[me.id]=me.name;
+  hideAuth();me={id:session.user.id,name:pr.name||session.user.email};admin=pr.role==="admin";canW=admin||pr.role==="equipe";canV=admin||(!!pr.ve_valores&&pr.role!=="inativo");canA=admin||(!!pr.aprova&&pr.role==="equipe");files=admin?{}:null;db=DB;NM[me.id]=me.name;
   $("#un").textContent=me.name;$("#ur").textContent=ROLE[pr.role]||"";$("#av").textContent=(me.name||"?")[0].toUpperCase();$("#navEq").hidden=!admin;$("#navVal").hidden=!canV;
   if(started){route();return}started=true;
   const tm=setTimeout(()=>note("Não consegui carregar o cadastro ainda. Verifique a conexão."),10000);
